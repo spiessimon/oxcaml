@@ -1,0 +1,49 @@
+File "export_interface.ml", line 1:
+Error: Multiple errors were encountered
+File "export_interface.ml", line 24, characters 0-32:
+24 | law_? general (x : 'a) : f x = x
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  The law general cannot be exported for testing.
+  It would be exported as the law:
+    law_? general (x : 'a) : Stdlib.(=) (Export_interface.f x) x
+  Tests use the parameter types verbatim to instantiate the parameters.
+  However, the clauses of the exported law specialize these types during type
+  checking. It becomes:
+    law_? general (x : int) : (Export_interface.f x) = x
+Hint: Annotate the parameters with the specialized types.
+File "export_interface.ml", line 25, characters 0-42:
+25 | law_? uses_hidden (x : int) : hidden x = x
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  The law uses_hidden cannot be exported for testing.
+  It refers to the value hidden, which a test cannot access.
+File "export_interface.ml", line 26, characters 0-42:
+26 | law_? hidden_type (x : hidden_t) : f 1 = 1
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  The law hidden_type cannot be exported for testing.
+  It would be exported as the law:
+    law_? hidden_type (x : Export_interface.hidden_t) :
+      Stdlib.(=) (Export_interface.f 1) 1
+  This exported law fails to type check:
+    Unbound type constructor Export_interface.hidden_t
+File "export_interface.ml", line 27, characters 0-37:
+27 | law_? abstract (x : t) : to_int x = x
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  The law abstract cannot be exported for testing.
+  It would be exported as the law:
+    law_? abstract (x : Export_interface.t) :
+      Stdlib.(=) (Export_interface.to_int x) x
+  This exported law fails to type check:
+    The value x has type Export_interface.t
+    but an expression was expected of type int
+File "export_interface.ml", line 33, characters 2-49:
+33 |   law_? uses_local (x : X.u) : local_helper x = x
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  The law uses_local cannot be exported for testing.
+  It would be exported as the law:
+    module _(X:sig type u end) =
+      struct
+        module I = (Export_interface.F)(X)
+        law_? uses_local (x : X.u) : Stdlib.(=) (I.local_helper x) x
+      end
+  This exported law fails to type check:
+    Unbound value I.local_helper

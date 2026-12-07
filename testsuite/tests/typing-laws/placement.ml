@@ -4,11 +4,9 @@
 *)
 
 (* This test documents in which positions laws may occur. *)
-(* CR sspies: The implementation is currently too permissive here. It makes no
-   sense to allow [local_module] below, for example, since it cannot be tested.
-   We have to be careful when generating tests that every law is tested and that
-   all of the identifiers it mentions in the test file are actually the ones
-   used in the test. *)
+(* Laws may occur in any structure. A law is only accepted if it can be tested
+   outside of the file, which [local_module] below cannot, because it refers to
+   the local variable [y] (see [export.ml]). *)
 
 let local_module y =
   let module M = struct
@@ -16,7 +14,11 @@ let local_module y =
   end in
   y
 [%%expect {|
-val local_module : int -> int = <fun>
+Line 3, characters 4-33:
+3 |     law_? local (x : int) : x = y
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The law "local" cannot be exported for testing.
+       It refers to the value "y", which a test cannot access.
 |}]
 
 let local_open () =
