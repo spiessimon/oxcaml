@@ -86,8 +86,8 @@ variables, where an "access mode" [m] is defined as either
 
     m ::= Ignore (* the value is not used at all *)
         | Delay (* the value is not needed at definition time *)
-        | Discard (* the value is computed but not used *)
-        | Guard Mutable (* the value is stored in a mutable field *)
+        | Discard (* the value is computed but any use is delayed *)
+        | Guard Mutable (* stored in a mutable field or partial application *)
         | Guard Immutable (* the value is stored in an immutable field *)
         | Return (* the value result is directly returned *)
         | Dereference (* full access and inspection of the value *)
@@ -393,7 +393,8 @@ let classify_expression : Typedtree.expression -> sd =
 (** {1 Usage of recursive variables} *)
 
 module Mode = struct
-  (** Whether a [Guard] stores the value in a mutable or an immutable field. *)
+  (** Whether a [Guard] breaks a cycle of immutable fields ([Mutable])
+      or can be part of one ([Immutable]). *)
   type mutability = Mutable | Immutable
 
   (** For an expression in a program, its "usage mode" represents
@@ -411,19 +412,19 @@ module Mode = struct
         example, [fun x -> ?] or [lazy ?] are [Delay] contexts. *)
 
     | Discard
-    (** A [Discard] context evaluates the value but does not inspect it, store
-        it or return it: the result of the subexpression is discarded. For
-        example, the subterm [?] is in a [Discard] context in [let _ = ? in e]
-        and in [?; e]. When these subexpressions participate in a cyclic
-        definition, they cannot create a self-loop. *)
+    (** A [Discard] context evaluates its argument but either discards the
+        result, as in [let _ = ? in e] or [?; e], or uses it only later.
+        For example, in [let x = ? in fun () -> x], the closure captures [x].
+        The use of [x] is [Delay], but the binding evaluates [?] immediately,
+        so we check [?] at [join Discard Delay = Discard]. *)
 
     | Guard of mutability
-    (** A [Guard Mutable] context stores the value in a mutable field of a
-        data structure, for example a mutable record field, a [ref] or an array.
-        The value can safely be defined mutually-recursively with its
-        context, for example in [let rec r = ref r].
-        When these subexpressions participate in a cyclic definition,
-        this definition is productive/guarded.
+    (** A [Guard Mutable] context stores the value in a mutable record field,
+        a [ref] or a mutable array. We also use this mode for the function
+        and arguments captured by the closure of a partial application.
+        We cannot use [Delay] because the captured expressions are evaluated
+        immediately. As with a mutable field, the closure breaks any cycle
+        that would otherwise consist only of immutable fields.
 
         A [Guard Immutable] context returns the value as a member of an
         immutable data structure, for example a tuple, a variant constructor
